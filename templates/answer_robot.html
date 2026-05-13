@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医疗智能问答</title>
+
+    <link href="../static/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="shortcut icon" href="../static/images/icon.jpg">
+    <link href="../static/css/nifty.css" rel="stylesheet">
+    <link href="../static/css/nifty-demo-icons.min.css" rel="stylesheet">
+    <link href="../static/css/nifty-demo.min.css" rel="stylesheet">
+    <link href="../static/css/font-awesome.min.css" rel="stylesheet">
+    <link href="../static/css/pace.min.css" rel="stylesheet">
+    <link href="../static/css/medical-modern.css" rel="stylesheet">
+    <link href="../static/css/main.css" rel="stylesheet" type="text/css">
+
+    <script src="../static/js/pace.min.js"></script>
+    <script src="../static/js/jquery-2.2.4.min.js"></script>
+    <script src="../static/js/bootstrap.min.js"></script>
+    <script src="../static/js/nifty.min.js"></script>
+    <script src="../static/js/icons.js"></script>
+    <script src="../static/js/echarts.min.js"></script>
+    <script src="../static/js/nifty-demo.min.js"></script>
+
+    <style>
+        .answer-meta {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        .source-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: rgba(94, 234, 212, 0.14);
+            color: #5eead4;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .intent-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 8px;
+            border-radius: 6px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .suggestion-dropdown {
+            position: absolute;
+            bottom: calc(100% + 4px);
+            left: 0;
+            right: 0;
+            background: #101828;
+            border: 1px solid rgba(94, 234, 212, 0.2);
+            border-radius: 12px;
+            max-height: 240px;
+            overflow-y: auto;
+            z-index: 1000;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+        }
+
+        .suggestion-item {
+            padding: 10px 16px;
+            cursor: pointer;
+            color: #e7eef9;
+            font-size: 14px;
+            border-bottom: 1px solid rgba(94, 234, 212, 0.08);
+            transition: background 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .suggestion-item:last-child {
+            border-bottom: none;
+        }
+
+        .suggestion-item:hover,
+        .suggestion-item.active {
+            background: rgba(94, 234, 212, 0.12);
+            color: #5eead4;
+        }
+
+        .suggestion-icon {
+            color: #5eead4;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .suggestion-empty {
+            padding: 14px 16px;
+            color: #64748b;
+            font-size: 13px;
+            text-align: center;
+        }
+
+        /* 修复多轮对话页面变长问题 */
+        .chat-shell {
+            height: calc(100vh - 160px);
+        }
+
+        .chat-main-panel {
+            height: 100%;
+            min-height: 0;
+        }
+
+        .chat-stream {
+            flex: 1;
+            overflow-y: auto;
+            min-height: 0;
+        }
+
+        /* 自定义滚动条样式 */
+        .chat-stream::-webkit-scrollbar,
+        .history-list::-webkit-scrollbar,
+        .suggestion-dropdown::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .chat-stream::-webkit-scrollbar-track,
+        .history-list::-webkit-scrollbar-track,
+        .suggestion-dropdown::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+            border-radius: 3px;
+        }
+
+        .chat-stream::-webkit-scrollbar-thumb,
+        .history-list::-webkit-scrollbar-thumb,
+        .suggestion-dropdown::-webkit-scrollbar-thumb {
+            background: rgba(94, 234, 212, 0.3);
+            border-radius: 3px;
+            transition: background 0.2s ease;
+        }
+
+        .chat-stream::-webkit-scrollbar-thumb:hover,
+        .history-list::-webkit-scrollbar-thumb:hover,
+        .suggestion-dropdown::-webkit-scrollbar-thumb:hover {
+            background: rgba(94, 234, 212, 0.6);
+        }
+
+        .chat-stream::-webkit-scrollbar-corner,
+        .history-list::-webkit-scrollbar-corner,
+        .suggestion-dropdown::-webkit-scrollbar-corner {
+            background: transparent;
+        }
+
+        .answer-summary {
+            color: #e7eef9;
+            line-height: 1.7;
+        }
+
+        .answer-grid {
+            display: grid;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .answer-card {
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(8, 19, 34, 0.55);
+            border-radius: 16px;
+            padding: 16px 20px;
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .answer-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, #5eead4, #8b5cf6);
+            transform: scaleX(0);
+            transform-origin: left;
+            transition: transform 0.3s ease;
+        }
+
+        .answer-card:hover {
+            border-color: rgba(94, 234, 212, 0.3);
+            background: rgba(8, 19, 34, 0.7);
+            transform: translateY(-2px);
+            box-shadow: 0 8px 24px rgba(94, 234, 212, 0.15);
+        }
+
+        .answer-card:hover::before {
+            transform: scaleX(1);
+        }
+
+        .answer-card h5 {
+            margin: 0 0 12px;
+            color: #ffffff;
+            font-size: 15px;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .answer-card h5::before {
+            content: '•';
+            color: #5eead4;
+            font-size: 18px;
+            font-weight: bold;
+        }
+
+        .answer-card ul {
+            margin: 0;
+            padding-left: 20px;
+            color: #c7d5ea;
+        }
+
+        .answer-card li {
+            margin-bottom: 8px;
+            line-height: 1.7;
+            position: relative;
+            transition: color 0.2s ease;
+        }
+
+        .answer-card li:hover {
+            color: #5eead4;
+        }
+
+        .answer-card li::marker {
+            color: #8b5cf6;
+        }
+
+        .answer-notice {
+            margin-top: 14px;
+            color: #93a8c7;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .history-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 12px;
+            max-height: 320px;
+            overflow: auto;
+        }
+
+        .history-item {
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: rgba(8, 19, 34, 0.5);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .history-item:hover {
+            border-color: rgba(94, 234, 212, 0.28);
+            transform: translateY(-1px);
+        }
+
+        .history-question {
+            color: #eaf2ff;
+            font-size: 13px;
+            font-weight: 600;
+            line-height: 1.6;
+        }
+
+        .history-answer {
+            color: #93a8c7;
+            font-size: 12px;
+            line-height: 1.6;
+            margin-top: 6px;
+        }
+
+        .history-meta {
+            display: flex;
+            justify-content: space-between;
+            gap: 8px;
+            margin-top: 8px;
+            font-size: 11px;
+            color: #6f88a9;
+        }
+
+        .history-empty {
+            color: #93a8c7;
+            font-size: 13px;
+            line-height: 1.7;
+        }
+
+        .assistant-row .article {
+            max-width: min(860px, 100%);
+        }
+
+        /* 聊天气泡样式 */
+        .chat-stream .chat-list .msg {
+            margin-bottom: 16px !important;
+            position: relative !important;
+            padding-left: 0 !important;
+            min-height: auto !important;
+            overflow: visible !important;
+        }
+        
+        .chat-stream .chat-list .msg.assistant-row {
+            display: flex !important;
+            align-items: flex-start !important;
+            gap: 12px !important;
+        }
+        
+        .chat-stream .chat-list .msg.client-row {
+            display: flex !important;
+            justify-content: flex-end !important;
+            align-items: flex-start !important;
+            gap: 12px !important;
+        }
+        
+        .chat-stream .chat-list .msg .user-assistant {
+            width: 40px !important;
+            height: 40px !important;
+            border-radius: 50% !important;
+            background: linear-gradient(135deg, #5eead4, #8b5cf6) !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            color: white !important;
+            font-weight: bold !important;
+            flex-shrink: 0 !important;
+            position: relative !important;
+            left: 0 !important;
+            top: 0 !important;
+        }
+        
+        .chat-stream .chat-list .msg .article {
+            max-width: 75% !important;
+            padding: 16px 20px !important;
+            border-radius: 18px !important;
+            position: relative !important;
+            line-height: 1.6 !important;
+            float: none !important;
+            display: block !important;
+            margin-top: 0 !important;
+            margin-left: 0 !important;
+            font-size: 16px !important;
+        }
+        
+        /* 系统消息气泡 */
+        .chat-stream .chat-list .msg.assistant-row .article {
+            background: #101828 !important;
+            border: 1px solid rgba(94, 234, 212, 0.2) !important;
+            color: #e7eef9 !important;
+            border-bottom-left-radius: 6px !important;
+            max-width: min(860px, 100%) !important;
+            padding: 16px 20px !important;
+            border-radius: 18px !important;
+            float: none !important;
+            display: block !important;
+            margin-top: 0 !important;
+            margin-left: 0 !important;
+            font-size: 16px !important;
+        }
+        
+        /* 用户消息气泡 */
+        .chat-stream .chat-list .msg.client-row .article {
+            background: linear-gradient(135deg, #5eead4, #8b5cf6) !important;
+            color: #0f172a !important;
+            font-weight: 500 !important;
+            border-bottom-right-radius: 6px !important;
+            max-width: 75% !important;
+            padding: 16px 20px !important;
+            border-radius: 18px !important;
+            float: none !important;
+            display: block !important;
+            margin-top: 0 !important;
+            margin-right: 0 !important;
+            font-size: 16px !important;
+        }
+        
+        /* 气泡三角形 */
+        .chat-stream .chat-list .msg .triangle {
+            position: absolute !important;
+            width: 0 !important;
+            height: 0 !important;
+            border-style: solid !important;
+            top: 16px !important;
+            background: none !important;
+            display: block !important;
+            left: auto !important;
+            right: auto !important;
+        }
+        
+        .chat-stream .chat-list .msg.assistant-row .triangle {
+            left: -8px !important;
+            border-width: 8px 8px 8px 0 !important;
+            border-color: transparent #101828 transparent transparent !important;
+        }
+        
+        .chat-stream .chat-list .msg.client-row .triangle {
+            right: -8px !important;
+            border-width: 8px 0 8px 8px !important;
+            border-color: transparent transparent transparent #5eead4 !important;
+        }
+        
+        /* 响应式调整 */
+        @media (max-width: 768px) {
+            .article {
+                max-width: 85%;
+            }
+        }
+    </style>
+</head>
+
+<body class="modern-body modern-chat-body">
+<div id="container" class="effect aside-float aside-bright mainnav-lg">
+    <header id="navbar">
+        <div id="navbar-container" class="boxed modern-navbar-shell">
+            <div class="navbar-content clearfix">
+                <ul class="nav navbar-top-links pull-left">
+                    <li class="tgl-menu-btn">
+                        <a class="mainnav-toggle" href="#">
+                            <i class="demo-pli-view-list"></i>
+                        </a>
+                    </li>
+                </ul>
+                <div class="modern-brand pull-left">
+                    <div class="modern-brand-mark">
+                        <i class="fa fa-heartbeat"></i>
+                    </div>
+                    <div class="modern-brand-copy">
+                        <h1>医疗知识问答系统</h1>
+                        <p>结构化知识图谱问答与 AI 补充回答</p>
+                    </div>
+                </div>
+                <ul class="nav navbar-top-links pull-right">
+                    <li class="dropdown">
+                        <a href="#" class="dropdown-toggle modern-user-chip" data-toggle="dropdown">
+                            <i class="fa fa-user-md"></i> {{ username }} <span class="caret"></span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-user">
+                            <li><a href="/logout"><i class="fa fa-sign-out"></i> 退出登录</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </header>
+
+    <div class="boxed">
+        <nav id="mainnav-container">
+            <div id="mainnav">
+                <div id="mainnav-menu-wrap">
+                    <div class="nano">
+                        <div class="nano-content">
+                            <ul id="mainnav-menu" class="list-group">
+                                <li class="list-header">功能导航</li>
+                                <li>
+                                    <a href="{{ url_for('query_node') }}">
+                                        <i class="fa fa-share-alt" style="width:24px"></i>
+                                        <span class="menu-title"><strong>知识图谱</strong></span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{{ url_for('disease_search') }}">
+                                        <i class="fa fa-search-plus" style="width:24px"></i>
+                                        <span class="menu-title"><strong>疾病查询</strong></span>
+                                    </a>
+                                </li>
+                                <li class="active-link">
+                                    <a href="{{ url_for('answer_robot') }}">
+                                        <i class="fa fa-comments-o" style="width:24px"></i>
+                                        <span class="menu-title"><strong>智能问答</strong></span>
+                                    </a>
+                                </li>
+                                <li class="list-divider"></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div id="content-container">
+            <div id="page-content" class="modern-page-content">
+                <section class="chat-shell">
+                    <aside class="chat-side-panel">
+                        <span class="eyebrow">AI Assistant</span>
+                        <h2>基于知识图谱和大语言模型的医疗知识问答</h2>
+                        <p>你可以直接问“流感有什么症状”“肺炎怎么检查”“高血压怎么治疗”“胃炎吃什么”，系统会自动识别意图并按卡片展示答案。</p>
+
+                        <div class="chat-side-card">
+                            <span>推荐提问</span>
+                            <button type="button" class="side-chip" onclick="fillQuestion('流感有什么症状？')">流感有什么症状？</button>
+                            <button type="button" class="side-chip" onclick="fillQuestion('我发热咳嗽，可能是什么病？')">我发热咳嗽，可能是什么病？</button>
+                            <button type="button" class="side-chip" onclick="fillQuestion('流感和肺炎有什么区别？')">流感和肺炎有什么区别？</button>
+                            <button type="button" class="side-chip" onclick="fillQuestion('哪些病需要做CT？')">哪些病需要做CT？</button>
+                        </div>
+
+                        <div class="chat-side-card">
+                            <span>回答逻辑</span>
+                            <p>1. 自动识别症状、检查、治疗、饮食等问题意图</p>
+                            <p>2. 优先返回知识图谱的结构化结果并标注来源</p>
+                            <p>3. 支持反向推理（症状→疾病）、对比推理、聚合推理、路径推理</p>
+                            <p>4. 图谱未命中时，再切换到 AI 进行补充说明</p>
+                        </div>
+
+                        <div class="chat-side-card">
+                            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                                <span>最近问答</span>
+                                <button type="button" class="btn btn-xs btn-danger" onclick="clearHistory()" style="font-size: 11px; padding: 2px 8px;">清空</button>
+                            </div>
+                            <div id="history-list" class="history-list">
+                                <div class="history-empty">正在加载历史记录...</div>
+                            </div>
+                        </div>
+                    </aside>
+
+                    <section class="chat-main-panel">
+                        <div class="chat-panel-head">
+                            <div>
+                                <h3>智能医学问答</h3>
+                                <p>支持结构化答案展示、问题历史记录和上下文追问</p>
+                            </div>
+                            <div class="chat-status">
+                                <span class="status-dot"></span>
+                                在线
+                            </div>
+                        </div>
+
+                        <div class="chat-stream" id="chat-scroll">
+                            <div class="chat-list" id="Chat">
+                                <div class="msg clearfix assistant-row">
+                                    <div class="user-assistant"></div>
+                                    <span class="triangle"></span>
+                                    <div class="article">
+                                        <div class="answer-meta">
+                                            <span class="source-badge">系统说明</span>
+                                        </div>
+                                        <div class="answer-summary">
+                                            你好，我是医疗知识问答助手。你可以直接问疾病的症状、检查、治疗方案、饮食建议，系统会优先给出知识图谱中的结构化结果。
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="chat-input-panel">
+                            <div class="composer-shell">
+                                <label for="talkcontent" class="sr-only">输入问题</label>
+                                <div style="position: relative;">
+                                    <textarea name="question" class="input modern-chat-input" id="talkcontent" placeholder="请输入你的医学问题，例如：糖尿病的推荐检查有哪些？" autocomplete="off"></textarea>
+                                    <div id="suggestion-dropdown" class="suggestion-dropdown" style="display: none;"></div>
+                                </div>
+                                <div class="composer-actions">
+                                    <span class="composer-tip">Enter 发送，Shift + Enter 换行</span>
+                                    <button id="sendbtn" class="btn modern-send-btn" onclick="ChatSendClient()">发送问题</button>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <button class="scroll-top btn">
+        <i class="pci-chevron chevron-up"></i>
+    </button>
+</div>
+
+<script type="text/javascript">
+    function escapeHtml(text) {
+        return $('<div>').text(text || '').html();
+    }
+
+    function scrollChatToBottom() {
+        var $scroll = $("#chat-scroll");
+        $scroll.stop().animate({
+            scrollTop: document.getElementById("Chat").scrollHeight + 120
+        }, 240);
+    }
+
+    function fillQuestion(text) {
+        $("#talkcontent").val(text).focus();
+    }
+
+    function getSourceBadge(source) {
+        if (source === 'graph' || source === '知识图谱') {
+            return '<span class="source-badge" style="background: rgba(16, 185, 129, 0.2); color: #34d399;">知识图谱</span>';
+        } else if (source === 'graph_reasoning' || source === '图谱推理') {
+            return '<span class="source-badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171;">图谱推理</span>';
+        } else if (source === 'ai' || source === 'AI 补充') {
+            return '<span class="source-badge" style="background: rgba(139, 92, 246, 0.2); color: #a78bfa;">AI 补充</span>';
+        }
+        return '<span class="source-badge">' + escapeHtml(source || '系统回答') + '</span>';
+    }
+
+    function getIntentBadge(intent) {
+        var intentMap = {
+            'symptom': { text: '症状', color: '#f59e0b' },
+            'check': { text: '检查', color: '#3b82f6' },
+            'diagnosis': { text: '诊断', color: '#8b5cf6' },
+            'treatment': { text: '治疗', color: '#10b981' },
+            'diet': { text: '饮食', color: '#ec4899' },
+            'ai_fallback': { text: 'AI', color: '#6366f1' },
+            'overview': { text: '概览', color: '#64748b' },
+            'relationship': { text: '关系', color: '#78716c' },
+            'reverse_diagnosis': { text: '反向推理', color: '#ef4444' },
+            'compare': { text: '对比推理', color: '#8b5cf6' },
+            'aggregate': { text: '聚合推理', color: '#3b82f6' },
+            'path': { text: '路径推理', color: '#f59e0b' }
+        };
+        var info = intentMap[intent] || { text: intent || '问答', color: '#94a3b8' };
+        return '<span class="intent-badge" style="background: ' + info.color + '22; color: ' + info.color + ';">' + info.text + '</span>';
+    }
+
+    function buildAssistantHtml(result) {
+        var cards = result.cards || [];
+        var html = '';
+
+        // 来源和意图标签
+        html += '<div class="answer-meta">';
+        html += getSourceBadge(result.source || result.source_label);
+        if (result.intent) {
+            html += ' ';
+            html += getIntentBadge(result.intent);
+        }
+        html += '</div>';
+
+        if (cards.length) {
+            html += '<div class="answer-grid">';
+            for (var i = 0; i < cards.length; i++) {
+                var card = cards[i];
+                html += '<div class="answer-card">';
+                html += '<h5>' + escapeHtml(card.title || '关键信息') + '</h5>';
+                html += '<ul>';
+                var items = card.items || [];
+                for (var j = 0; j < items.length; j++) {
+                    html += '<li>' + escapeHtml(items[j]) + '</li>';
+                }
+                html += '</ul></div>';
+            }
+            html += '</div>';
+        } else if (result.summary) {
+            html += '<div class="answer-grid">';
+            html += '<div class="answer-card">';
+            html += '<h5>AI 建议</h5>';
+            html += '<ul>';
+            html += '<li>' + escapeHtml(result.summary) + '</li>';
+            html += '</ul></div>';
+            html += '</div>';
+        }
+
+        // 免责声明
+        if (result.source === 'ai' || result.source === 'AI 补充') {
+            html += '<div class="answer-notice">⚠️ 以上内容由AI生成，仅供参考，不能替代专业医疗建议。如有严重或紧急情况，请及时就医。</div>';
+        }
+
+        return html;
+    }
+
+    function appendUserMessage(text) {
+        var userMessage = '<div class="msg fr client-row"><span class="triangle right"></span><div class="article">' + escapeHtml(text) + '</div></div>';
+        $("#Chat").append(userMessage);
+    }
+
+    function appendAssistantMessage(result) {
+        var assistantMessage = '<div class="msg clearfix assistant-row"><div class="user-assistant"></div><span class="triangle"></span><div class="article">' + buildAssistantHtml(result) + '</div></div>';
+        $("#Chat").append(assistantMessage);
+    }
+
+    function getIntentBadgeForHistory(intent) {
+        var intentMap = {
+            'symptom': { text: '症状', color: '#f59e0b' },
+            'check': { text: '检查', color: '#3b82f6' },
+            'diagnosis': { text: '诊断', color: '#8b5cf6' },
+            'treatment': { text: '治疗', color: '#10b981' },
+            'diet': { text: '饮食', color: '#ec4899' },
+            'ai_fallback': { text: 'AI', color: '#6366f1' },
+            'overview': { text: '概览', color: '#64748b' },
+            'relationship': { text: '关系', color: '#78716c' },
+            'reverse_diagnosis': { text: '反向推理', color: '#ef4444' },
+            'compare': { text: '对比推理', color: '#8b5cf6' },
+            'aggregate': { text: '聚合推理', color: '#3b82f6' },
+            'path': { text: '路径推理', color: '#f59e0b' }
+        };
+        var info = intentMap[intent] || { text: intent || '问答', color: '#94a3b8' };
+        return '<span style="display:inline-flex;align-items:center;padding:2px 7px;border-radius:4px;font-size:10px;font-weight:700;background:' + info.color + '22;color:' + info.color + ';margin-left:6px;">' + info.text + '</span>';
+    }
+
+    function renderHistory(items) {
+        var $history = $("#history-list");
+        if (!items || !items.length) {
+            $history.html('<div class="history-empty">还没有历史提问，试试从左侧推荐问题开始。</div>');
+            return;
+        }
+
+        var html = '';
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            var question = item.question || '';
+            var intent = item.intent || '';
+            html += '<div class="history-item" data-question="' + encodeURIComponent(question) + '" data-intent="' + (intent || '') + '">';
+            html += '<div class="history-question">' + escapeHtml(question);
+            if (intent) {
+                html += getIntentBadgeForHistory(intent);
+            }
+            html += '</div>';
+            html += '<div class="history-answer">' + escapeHtml(item.answer || '') + '</div>';
+            html += '<div class="history-meta"><span>' + escapeHtml(item.source || '系统回答') + '</span><span>' + escapeHtml(item.created_at || '') + '</span></div>';
+            html += '</div>';
+        }
+        $history.html(html);
+        console.log('历史记录已加载，共 ' + items.length + ' 条');
+        
+        // 重新绑定点击事件
+        $('.history-item').off('click').on('click', function () {
+            console.log('历史记录被点击');
+            var question = decodeURIComponent($(this).data('question') || '');
+            var answer = $(this).find('.history-answer').text().trim();
+            var source = $(this).find('.history-meta span:first').text().trim();
+            
+            console.log('问题:', question);
+            console.log('回答:', answer);
+            console.log('来源:', source);
+            
+            // 清空聊天框
+            $('#Chat').html('');
+            console.log('聊天框已清空');
+            
+            // 添加系统说明消息
+            var systemMessage = '<div class="msg clearfix assistant-row"><div class="user-assistant"></div><span class="triangle"></span><div class="article"><div class="answer-meta"><span class="source-badge">系统说明</span></div><div class="answer-summary">你好，我是医疗知识问答助手。你可以直接问疾病的症状、检查、治疗方案、饮食建议，系统会优先给出知识图谱中的结构化结果。</div></div></div>';
+            $('#Chat').append(systemMessage);
+            console.log('系统说明消息已添加');
+            
+            // 添加用户问题
+            var userMessage = '<div class="msg fr client-row"><span class="triangle right"></span><div class="article">' + escapeHtml(question) + '</div></div>';
+            $('#Chat').append(userMessage);
+            console.log('用户问题已添加');
+            
+            // 添加系统回答（使用卡片形式）
+            var assistantMessage = '<div class="msg clearfix assistant-row"><div class="user-assistant"></div><span class="triangle"></span><div class="article">';
+            assistantMessage += '<div class="answer-grid">';
+            assistantMessage += '<div class="answer-card">';
+            assistantMessage += '<h5>AI 建议</h5>';
+            assistantMessage += '<ul>';
+            assistantMessage += '<li>' + escapeHtml(answer) + '</li>';
+            assistantMessage += '</ul></div>';
+            assistantMessage += '</div>';
+            assistantMessage += '</div></div>';
+            $('#Chat').append(assistantMessage);
+            console.log('系统回答已添加');
+            
+            // 滚动到底部
+            scrollChatToBottom();
+            console.log('滚动到底部');
+        });
+    }
+
+    function loadHistory() {
+        $.getJSON('/question_history', function (result) {
+            renderHistory(result.items || []);
+        }).fail(function () {
+            $("#history-list").html('<div class="history-empty">历史记录加载失败，请稍后刷新页面重试。</div>');
+        });
+    }
+
+    // 搜索建议自动补全
+    var suggestionTimer = null;
+    var activeSuggestionIndex = -1;
+    var currentSuggestions = [];
+
+    $('#talkcontent').on('input', function () {
+        var keyword = $.trim($(this).val());
+        clearTimeout(suggestionTimer);
+        $('#suggestion-dropdown').hide();
+        activeSuggestionIndex = -1;
+
+        if (keyword.length < 1) {
+            return;
+        }
+
+        suggestionTimer = setTimeout(function () {
+            $.ajax({
+                url: '/search_suggestions',
+                data: { q: keyword },
+                dataType: 'json',
+                success: function (result) {
+                    var items = result.items || [];
+                    currentSuggestions = items;
+
+                    if (!items.length) {
+                        $('#suggestion-dropdown').html('<div class="suggestion-empty">未找到匹配的疾病</div>').show();
+                        return;
+                    }
+
+                    var html = '';
+                    for (var i = 0; i < Math.min(items.length, 8); i++) {
+                        var name = items[i].name || items[i];
+                        var label = items[i].label || '';
+                        html += '<div class="suggestion-item" data-index="' + i + '" data-value="' + escapeHtml(name) + '">';
+                        html += '<span class="suggestion-icon">🔍</span>';
+                        html += '<span>' + escapeHtml(name) + '</span>';
+                        if (label) {
+                            html += '<span style="font-size:11px;color:#64748b;margin-left:auto;">' + escapeHtml(label) + '</span>';
+                        }
+                        html += '</div>';
+                    }
+                    $('#suggestion-dropdown').html(html).show();
+                },
+                error: function () {
+                    $('#suggestion-dropdown').hide();
+                }
+            });
+        }, 200);
+    });
+
+    $(document).on('click', '.suggestion-item', function () {
+        var value = $(this).data('value');
+        $('#talkcontent').val(value).focus();
+        $('#suggestion-dropdown').hide();
+        activeSuggestionIndex = -1;
+    });
+
+    $('#talkcontent').on('keydown', function (e) {
+        var $dropdown = $('#suggestion-dropdown');
+        if (!$dropdown.is(':visible')) return;
+
+        var $items = $dropdown.find('.suggestion-item');
+        if (!$items.length) return;
+
+        if (e.which === 40) { // 下箭头
+            e.preventDefault();
+            activeSuggestionIndex = Math.min(activeSuggestionIndex + 1, $items.length - 1);
+            updateActiveSuggestion($items);
+        } else if (e.which === 38) { // 上箭头
+            e.preventDefault();
+            activeSuggestionIndex = Math.max(activeSuggestionIndex - 1, 0);
+            updateActiveSuggestion($items);
+        } else if (e.which === 13 && activeSuggestionIndex >= 0) { // Enter选中
+            e.preventDefault();
+            $items.eq(activeSuggestionIndex).trigger('click');
+        } else if (e.which === 27) { // Esc关闭
+            $dropdown.hide();
+            activeSuggestionIndex = -1;
+        }
+    });
+
+    function updateActiveSuggestion($items) {
+        $items.removeClass('active');
+        if (activeSuggestionIndex >= 0 && activeSuggestionIndex < $items.length) {
+            $items.eq(activeSuggestionIndex).addClass('active');
+            $items[activeSuggestionIndex].scrollIntoView({ block: 'nearest' });
+        }
+    }
+
+    // 点击外部关闭下拉框
+    $(document).on('click', function (e) {
+        if (!$(e.target).closest('#talkcontent').length && !$(e.target).closest('#suggestion-dropdown').length) {
+            $('#suggestion-dropdown').hide();
+        }
+    });
+
+    $(document).keydown(function (e) {
+        if (e.which === 13 && !e.shiftKey) {
+            e.preventDefault();
+            ChatSendClient();
+        }
+    });
+
+
+
+    function ChatSendClient() {
+        var text = $.trim($("#talkcontent").val());
+        var $sendBtn = $("#sendbtn");
+
+        if (!text) {
+            alert("请输入问题内容");
+            return;
+        }
+
+        appendUserMessage(text);
+        $("#talkcontent").val("");
+        scrollChatToBottom();
+
+        $sendBtn.prop("disabled", true).text("思考中...");
+
+        $.getJSON("/dialogue_answer", {
+            text: text
+        }, function (result) {
+            appendAssistantMessage(result);
+            scrollChatToBottom();
+            loadHistory();
+        }).fail(function () {
+            appendAssistantMessage({
+                source_label: '系统异常',
+                summary: '网络请求失败，请检查服务是否正常运行后重试。'
+            });
+            scrollChatToBottom();
+        }).always(function () {
+            $sendBtn.prop("disabled", false).text("发送问题");
+        });
+    }
+
+    function clearHistory() {
+        if (confirm('确定要清空所有历史记录吗？')) {
+            $.ajax({
+                url: '/clear_history',
+                type: 'POST',
+                success: function(result) {
+                    if (result.status === 'success') {
+                        renderHistory([]);
+                        alert('历史记录已清空');
+                    } else {
+                        alert('清空失败：' + (result.message || '未知错误'));
+                    }
+                },
+                error: function() {
+                    alert('网络请求失败，请稍后重试');
+                }
+            });
+        }
+    }
+
+    loadHistory();
+    scrollChatToBottom();
+</script>
+</body>
+
+</html>

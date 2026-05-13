@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>疾病信息查询</title>
+
+    <link href="../static/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="shortcut icon" href="../static/images/icon.jpg">
+    <link href="../static/css/nifty.min.css" rel="stylesheet">
+    <link href="../static/css/nifty-demo-icons.min.css" rel="stylesheet">
+    <link href="../static/css/nifty-demo.min.css" rel="stylesheet">
+    <link href="../static/css/font-awesome.min.css" rel="stylesheet">
+    <link href="../static/css/pace.min.css" rel="stylesheet">
+    <link href="../static/css/medical-modern.css" rel="stylesheet">
+
+    <script src="../static/js/pace.min.js"></script>
+    <script src="../static/js/jquery-2.2.4.min.js"></script>
+    <script src="../static/js/bootstrap.min.js"></script>
+    <script src="../static/js/nifty.min.js"></script>
+    <script src="../static/js/icons.js"></script>
+    <script src="../static/js/nifty-demo.min.js"></script>
+
+    <style>
+        html, body {
+            background: #06101c !important;
+        }
+
+        #navbar,
+        #navbar-container,
+        .modern-navbar-shell {
+            background: rgba(8, 17, 30, 0.92) !important;
+        }
+
+        .boxed {
+            background: transparent !important;
+        }
+
+        #content-container {
+            background: transparent !important;
+        }
+
+        .modern-page-content {
+            padding: 16px 26px 30px;
+        }
+
+        .disease-hero {
+            text-align: center;
+            padding: 32px 24px 28px;
+            background: linear-gradient(135deg, rgba(8, 15, 29, 0.95), rgba(10, 22, 38, 0.95)),
+                        radial-gradient(circle at top right, rgba(94, 234, 212, 0.06), transparent 40%);
+            border-radius: 20px;
+            margin-bottom: 24px;
+            border: 1px solid rgba(94, 234, 212, 0.1);
+        }
+
+        .disease-hero .eyebrow {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: #5eead4;
+            margin-bottom: 8px;
+        }
+
+        .disease-hero h2 {
+            font-size: 26px;
+            font-weight: 700;
+            color: #e7eef9;
+            margin-bottom: 8px;
+        }
+
+        .disease-hero p {
+            color: #93a8c7;
+            font-size: 14px;
+            max-width: 560px;
+            margin: 0 auto 20px;
+        }
+
+        .ds-search-wrap {
+            display: flex;
+            gap: 10px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .ds-search-box {
+            flex: 1;
+            position: relative;
+        }
+
+        .ds-search-box i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #5eead4;
+            font-size: 14px;
+        }
+
+        .ds-search-input {
+            width: 100%;
+            padding: 12px 16px 12px 42px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(10, 20, 35, 0.85);
+            color: #e7eef9;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.25s ease;
+        }
+
+        .ds-search-input:focus {
+            border-color: rgba(94, 234, 212, 0.45);
+            box-shadow: 0 0 0 3px rgba(94, 234, 212, 0.08);
+        }
+
+        .ds-search-input::placeholder {
+            color: #64748b;
+        }
+
+        .ds-search-btn {
+            padding: 12px 30px;
+            border-radius: 12px;
+            border: none;
+            background: linear-gradient(135deg, #5eead4, #3b82f6);
+            color: #0f172a;
+            font-weight: 700;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            white-space: nowrap;
+        }
+
+        .ds-search-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(94, 234, 212, 0.25);
+        }
+
+        .hot-chips-row {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .hot-chip {
+            display: inline-block;
+            padding: 4px 13px;
+            border-radius: 999px;
+            background: rgba(94, 234, 212, 0.07);
+            border: 1px solid rgba(94, 234, 212, 0.18);
+            color: #5eead4;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .hot-chip:hover {
+            background: rgba(94, 234, 212, 0.16);
+            transform: translateY(-1px);
+        }
+
+        .results-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 14px 0;
+            margin-bottom: 18px;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+        }
+
+        .results-bar i {
+            color: #5eead4;
+            font-size: 16px;
+        }
+
+        .results-bar h3 {
+            font-size: 17px;
+            font-weight: 700;
+            color: #e7eef9;
+            margin: 0;
+        }
+
+        .results-count {
+            color: #5eead4;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .disease-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+            gap: 18px;
+        }
+
+        .disease-card {
+            background: rgba(8, 19, 34, 0.65);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+            border-radius: 16px;
+            padding: 22px;
+            transition: all 0.3s ease;
+        }
+
+        .disease-card:hover {
+            border-color: rgba(94, 234, 212, 0.25);
+            box-shadow: 0 8px 28px rgba(0, 0, 0, 0.3), 0 0 0 1px rgba(94, 234, 212, 0.06);
+            transform: translateY(-3px);
+        }
+
+        .dc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 14px;
+        }
+
+        .dc-name {
+            font-size: 18px;
+            font-weight: 700;
+            color: #ffffff;
+            margin: 0;
+        }
+
+        .dc-ask-btn {
+            padding: 4px 11px;
+            border-radius: 8px;
+            background: rgba(94, 234, 212, 0.09);
+            border: 1px solid rgba(94, 234, 212, 0.22);
+            color: #5eead4;
+            font-size: 11px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .dc-ask-btn:hover {
+            background: rgba(94, 234, 212, 0.18);
+        }
+
+        .dc-section {
+            margin-top: 12px;
+        }
+
+        .dc-section-title {
+            font-size: 12px;
+            font-weight: 700;
+            color: #5eead4;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dc-section-title i {
+            font-size: 11px;
+        }
+
+        .dc-section-body {
+            color: #c7d5ea;
+            font-size: 13px;
+            line-height: 1.65;
+        }
+
+        .dc-symptom-list {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        .dc-symptom-list li {
+            padding: 3px 0;
+            padding-left: 16px;
+            position: relative;
+        }
+
+        .dc-symptom-list li:before {
+            content: "•";
+            position: absolute;
+            left: 0;
+            color: #5eead4;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: #64748b;
+        }
+
+        .empty-state i {
+            font-size: 48px;
+            color: rgba(94, 234, 212, 0.15);
+            margin-bottom: 14px;
+        }
+
+        .loading-state {
+            text-align: center;
+            padding: 50px;
+            color: #5eead4;
+        }
+
+        .loading-state i {
+            font-size: 28px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .pagination-wrap {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            margin-top: 28px;
+            padding-top: 20px;
+            border-top: 1px solid rgba(148, 163, 184, 0.08);
+        }
+
+        .page-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 36px;
+            height: 36px;
+            padding: 0 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(148, 163, 184, 0.15);
+            background: rgba(8, 19, 34, 0.5);
+            color: #c7d5ea;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .page-btn:hover {
+            background: rgba(94, 234, 212, 0.1);
+            border-color: rgba(94, 234, 212, 0.3);
+            color: #5eead4;
+        }
+
+        .page-btn.active {
+            background: linear-gradient(135deg, #5eead4, #3b82f6);
+            border-color: transparent;
+            color: #0f172a;
+        }
+
+        .page-btn.disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+            pointer-events: none;
+        }
+
+        .page-info {
+            color: #64748b;
+            font-size: 12px;
+            margin: 0 8px;
+        }
+
+        .page-ellipsis {
+            color: #64748b;
+            font-size: 13px;
+            padding: 0 4px;
+        }
+    </style>
+</head>
+
+<body class="modern-body modern-dashboard-body">
+<div id="container" class="effect aside-float aside-bright mainnav-lg">
+    <header id="navbar">
+        <div id="navbar-container" class="boxed modern-navbar-shell">
+            <div class="navbar-content clearfix">
+                <ul class="nav navbar-top-links pull-left">
+                    <li class="tgl-menu-btn">
+                        <a class="mainnav-toggle" href="#">
+                            <i class="demo-pli-view-list"></i>
+                        </a>
+                    </li>
+                </ul>
+                <div class="modern-brand pull-left">
+                    <div class="modern-brand-mark">
+                        <i class="fa fa-plus-square"></i>
+                    </div>
+                    <div class="modern-brand-copy">
+                        <h1>医疗知识问答系统</h1>
+                        <p>疾病信息查询与医学知识百科</p>
+                    </div>
+                </div>
+                <ul class="nav navbar-top-links pull-right">
+                    <li class="dropdown">
+                        <a href="#" class="dropdown-toggle modern-user-chip" data-toggle="dropdown">
+                            <i class="fa fa-user-md"></i> {{ username }} <span class="caret"></span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-user">
+                            <li><a href="/logout"><i class="fa fa-sign-out"></i> 退出登录</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </header>
+
+    <div class="boxed">
+        <nav id="mainnav-container">
+            <div id="mainnav">
+                <div id="mainnav-menu-wrap">
+                    <div class="nano">
+                        <div class="nano-content">
+                            <ul id="mainnav-menu" class="list-group">
+                                <li class="list-header">功能导航</li>
+                                <li>
+                                    <a href="{{ url_for('query_node') }}">
+                                        <i class="fa fa-share-alt" style="width:24px"></i>
+                                        <span class="menu-title"><strong>知识图谱</strong></span>
+                                    </a>
+                                </li>
+                                <li class="active-link">
+                                    <a href="{{ url_for('disease_search') }}">
+                                        <i class="fa fa-search-plus" style="width:24px"></i>
+                                        <span class="menu-title"><strong>疾病查询</strong></span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{{ url_for('answer_robot') }}">
+                                        <i class="fa fa-comments-o" style="width:24px"></i>
+                                        <span class="menu-title"><strong>智能问答</strong></span>
+                                    </a>
+                                </li>
+                                <li class="list-divider"></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div id="content-container">
+            <div id="page-content" class="modern-page-content">
+                <section class="disease-hero">
+                    <span class="eyebrow">Disease Encyclopedia</span>
+                    <h2>疾病信息百科</h2>
+                    <p>快速检索疾病详细信息，获取症状、治疗方案、饮食建议等全面医学知识</p>
+
+                    <div class="ds-search-wrap">
+                        <div class="ds-search-box">
+                            <i class="fa fa-search"></i>
+                            <input type="text" class="ds-search-input" id="searchInput"
+                                   placeholder="输入疾病名称，如：感冒、糖尿病、高血压..." autocomplete="off">
+                        </div>
+                        <button class="ds-search-btn" onclick="doSearch()">搜索</button>
+                    </div>
+
+                    <div class="hot-chips-row">
+                        <span class="hot-chip" onclick="quickSearch('流行性感冒')">🔥 流感</span>
+                        <span class="hot-chip" onclick="quickSearch('糖尿病')">糖尿病</span>
+                        <span class="hot-chip" onclick="quickSearch('高血压')">高血压</span>
+                        <span class="hot-chip" onclick="quickSearch('胃炎')">胃炎</span>
+                        <span class="hot-chip" onclick="quickSearch('肺炎')">肺炎</span>
+                        <span class="hot-chip" onclick="quickSearch('冠心病')">冠心病</span>
+                    </div>
+                </section>
+
+                <div id="resultsArea"></div>
+            </div>
+        </div>
+    </div>
+
+    <button class="scroll-top btn">
+        <i class="pci-chevron chevron-up"></i>
+    </button>
+</div>
+
+<script type="text/javascript">
+    var currentPage = 1;
+    var currentKeyword = '';
+    var totalRecords = 0;
+    var pageSize = 12;
+
+    function escapeHtml(text) {
+        var div = document.createElement('div');
+        div.appendChild(document.createTextNode(text));
+        return div.innerHTML;
+    }
+
+    function doSearch(page) {
+        if (typeof page === 'undefined') page = 1;
+        currentKeyword = $('#searchInput').val().trim();
+        currentPage = page;
+
+        showLoading();
+        $.ajax({
+            url: '/api/disease_search',
+            data: { q: currentKeyword, page: currentPage, page_size: pageSize },
+            dataType: 'json',
+            success: function (result) {
+                totalRecords = result.total || 0;
+                renderResults(result.items || [], result.total, result.page, result.page_size);
+            },
+            error: function () {
+                $('#resultsArea').html(
+                    '<div class="empty-state">' +
+                    '<i class="fa fa-exclamation-triangle"></i>' +
+                    '<p>搜索失败，请稍后重试</p></div>'
+                );
+            }
+        });
+    }
+
+    function quickSearch(keyword) {
+        $('#searchInput').val(keyword);
+        doSearch(1);
+    }
+
+    function showLoading() {
+        $('#resultsArea').html(
+            '<div class="loading-state"><i class="fa fa-spinner"></i>' +
+            '<p style="margin-top:10px;color:#64748b;">正在搜索疾病信息...</p></div>'
+        );
+    }
+
+    function buildCardHtml(d) {
+        var symptoms = d.symptoms || [];
+        var treatment = d.treatment || '';
+        var diet = d.diet || '';
+
+        var html = '<div class="disease-card">';
+        html += '<div class="dc-header">';
+        html += '<h3 class="dc-name">' + escapeHtml(d.name) + '</h3>';
+        html += '<button class="dc-ask-btn" onclick="askAbout(\'' + escapeHtml(d.name).replace(/'/g, "\\'") + '\')">去提问</button>';
+        html += '</div>';
+
+        if (symptoms && symptoms.length) {
+            html += '<div class="dc-section">';
+            html += '<div class="dc-section-title"><i class="fa fa-stethoscope"></i> 临床表现</div>';
+            html += '<div class="dc-section-body"><ul class="dc-symptom-list">';
+            for (var j = 0; j < Math.min(symptoms.length, 6); j++) {
+                html += '<li>' + escapeHtml(symptoms[j]) + '</li>';
+            }
+            if (symptoms.length > 6) {
+                html += '<li style="color:#64748b;">等 ' + symptoms.length + ' 项...</li>';
+            }
+            html += '</ul></div></div>';
+        }
+
+        if (treatment) {
+            html += '<div class="dc-section">';
+            html += '<div class="dc-section-title"><i class="fa fa-pills"></i> 治疗方案</div>';
+            html += '<div class="dc-section-body">' + escapeHtml(treatment) + '</div></div>';
+        }
+
+        if (diet) {
+            html += '<div class="dc-section">';
+            html += '<div class="dc-section-title"><i class="fa fa-apple-alt"></i> 饮食建议</div>';
+            html += '<div class="dc-section-body">' + escapeHtml(diet) + '</div></div>';
+        }
+
+        html += '</div>';
+        return html;
+    }
+
+    function buildPagination(total, page, ps) {
+        var totalPages = Math.ceil(total / ps);
+        if (totalPages <= 1) return '';
+
+        var html = '<div class="pagination-wrap">';
+
+        html += '<button class="page-btn' + (page <= 1 ? ' disabled' : '') + '" onclick="' + (page > 1 ? 'doSearch(' + (page - 1) + ')' : 'void(0)') + '"><i class="fa fa-angle-left"></i></button>';
+
+        var startPage = Math.max(1, page - 2);
+        var endPage = Math.min(totalPages, page + 2);
+
+        if (startPage > 1) {
+            html += '<button class="page-btn" onclick="doSearch(1)">1</button>';
+            if (startPage > 2) html += '<span class="page-ellipsis">...</span>';
+        }
+
+        for (var p = startPage; p <= endPage; p++) {
+            html += '<button class="page-btn' + (p === page ? ' active' : '') + '" onclick="doSearch(' + p + ')">' + p + '</button>';
+        }
+
+        if (endPage < totalPages) {
+            if (endPage < totalPages - 1) html += '<span class="page-ellipsis">...</span>';
+            html += '<button class="page-btn" onclick="doSearch(' + totalPages + ')">' + totalPages + '</button>';
+        }
+
+        html += '<button class="page-btn' + (page >= totalPages ? ' disabled' : '') + '" onclick="' + (page < totalPages ? 'doSearch(' + (page + 1) + ')' : 'void(0)') + '"><i class="fa fa-angle-right"></i></button>';
+
+        html += '<span class="page-info">' + page + ' / ' + totalPages + ' 页，共 ' + total + ' 条</span>';
+        html += '</div>';
+
+        return html;
+    }
+
+    function renderResults(items, total, page, ps) {
+        if (!items || !items.length) {
+            var kw = $('#searchInput').val().trim();
+            $('#resultsArea').html(
+                '<div class="empty-state">' +
+                '<i class="fa fa-search"></i>' +
+                '<p>未找到匹配的疾病"' + escapeHtml(kw) + '"，请尝试其他关键词</p></div>'
+            );
+            return;
+        }
+
+        var html = '<div class="results-bar">';
+        html += '<i class="fa fa-file-medical-alt"></i>';
+        html += '<h3>疾病百科</h3>';
+        html += '<span class="results-count">共 ' + total + ' 条结果</span>';
+        html += '</div>';
+
+        html += '<div class="disease-grid">';
+        for (var i = 0; i < items.length; i++) {
+            html += buildCardHtml(items[i]);
+        }
+        html += '</div>';
+
+        html += buildPagination(total, page || 1, ps || pageSize);
+
+        $('#resultsArea').html(html);
+    }
+
+    function askAbout(diseaseName) {
+        window.location.href = '/answer_robot?auto_ask=' + encodeURIComponent(diseaseName + '有什么症状？');
+    }
+
+    $('#searchInput').on('keydown', function (e) {
+        if (e.which === 13) {
+            e.preventDefault();
+            doSearch(1);
+        }
+    });
+
+    $(function () {
+        doSearch(1);
+    });
+</script>
+</body>
+
+</html>

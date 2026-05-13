@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>医疗知识图谱</title>
+
+    <link href="../static/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="shortcut icon" href="../static/images/icon.jpg">
+    <link href="../static/css/nifty.min.css" rel="stylesheet">
+    <link href="../static/css/nifty-demo-icons.min.css" rel="stylesheet">
+    <link href="../static/css/nifty-demo.min.css" rel="stylesheet">
+    <link href="../static/css/font-awesome.min.css" rel="stylesheet">
+    <link href="../static/css/pace.min.css" rel="stylesheet">
+    <link href="../static/css/medical-modern.css" rel="stylesheet">
+
+    <script src="../static/js/pace.min.js"></script>
+    <script src="../static/js/jquery-2.2.4.min.js"></script>
+    <script src="../static/js/bootstrap.min.js"></script>
+    <script src="../static/js/nifty.min.js"></script>
+    <script src="../static/js/icons.js"></script>
+    <script src="../static/js/echarts.js"></script>
+    <script src="../static/js/nifty-demo.min.js"></script>
+    <style>
+        .search-stack {
+            position: relative;
+            width: min(680px, 100%);
+        }
+
+        .search-suggestions {
+            position: absolute;
+            top: calc(100% + 10px);
+            left: 0;
+            right: 0;
+            display: none;
+            z-index: 20;
+            padding: 8px;
+            border-radius: 18px;
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            background: rgba(6, 17, 31, 0.96);
+            box-shadow: 0 16px 40px rgba(2, 8, 23, 0.28);
+        }
+
+        .search-suggestion-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            width: 100%;
+            padding: 12px 14px;
+            border: 0;
+            border-radius: 14px;
+            background: transparent;
+            color: #e5eefb;
+            text-align: left;
+            transition: background 0.2s ease;
+        }
+
+        .search-suggestion-item:hover {
+            background: rgba(47, 107, 255, 0.16);
+        }
+
+        .suggestion-label {
+            color: #93a8c7;
+            font-size: 12px;
+        }
+    </style>
+</head>
+
+<body class="modern-body modern-dashboard-body">
+<div id="container" class="effect aside-float aside-bright mainnav-lg">
+    <header id="navbar">
+        <div id="navbar-container" class="boxed modern-navbar-shell">
+            <div class="navbar-content clearfix">
+                <ul class="nav navbar-top-links pull-left">
+                    <li class="tgl-menu-btn">
+                        <a class="mainnav-toggle" href="#">
+                            <i class="demo-pli-view-list"></i>
+                        </a>
+                    </li>
+                </ul>
+                <div class="modern-brand pull-left">
+                    <div class="modern-brand-mark">
+                        <i class="fa fa-plus-square"></i>
+                    </div>
+                    <div class="modern-brand-copy">
+                        <h1>医疗知识问答系统</h1>
+                        <p>可视化知识图谱与医学关系洞察</p>
+                    </div>
+                </div>
+                <ul class="nav navbar-top-links pull-right">
+                    <li class="dropdown">
+                        <a href="#" class="dropdown-toggle modern-user-chip" data-toggle="dropdown">
+                            <i class="fa fa-user-md"></i> {{ username }} <span class="caret"></span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-user">
+                            <li><a href="/logout"><i class="fa fa-sign-out"></i> 退出登录</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </header>
+
+    <div class="boxed">
+        <nav id="mainnav-container">
+            <div id="mainnav">
+                <div id="mainnav-menu-wrap">
+                    <div class="nano">
+                        <div class="nano-content">
+                            <ul id="mainnav-menu" class="list-group">
+                                <li class="list-header">功能导航</li>
+                                <li class="active-link">
+                                    <a href="{{ url_for('query_node') }}">
+                                        <i class="fa fa-share-alt" style="width:24px"></i>
+                                        <span class="menu-title"><strong>知识图谱</strong></span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{{ url_for('disease_search') }}">
+                                        <i class="fa fa-search-plus" style="width:24px"></i>
+                                        <span class="menu-title"><strong>疾病查询</strong></span>
+                                    </a>
+                                </li>
+                                <li>
+                                    <a href="{{ url_for('answer_robot') }}">
+                                        <i class="fa fa-comments-o" style="width:24px"></i>
+                                        <span class="menu-title"><strong>智能问答</strong></span>
+                                    </a>
+                                </li>
+                                <li class="list-divider"></li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <div id="content-container">
+            <div id="page-content" class="modern-page-content">
+                <section class="hero-panel">
+                    <div class="hero-copy">
+                        <span class="eyebrow">Knowledge Graph</span>
+                        <h2>把医疗知识关系展示得更清晰、更克制、更专业</h2>
+                        <p>输入疾病、症状、检查或治疗方案，快速查看核心节点与关联路径。默认展示全局图谱，搜索后会自动聚焦相关实体。</p>
+                    </div>
+                    <div class="hero-actions">
+                        <div class="search-stack">
+                            <div class="search-shell">
+                                <i class="fa fa-search"></i>
+                                <input type="text" id="search" placeholder="输入节点名称，例如：流感、发热、CT" autocomplete="off">
+                                <button type="button" class="search-btn" onclick="search()">查询图谱</button>
+                            </div>
+                            <div class="search-suggestions" id="search-suggestions"></div>
+                        </div>
+                        <div class="quick-actions" id="quick-actions"></div>
+                    </div>
+                </section>
+
+                <section class="graph-layout">
+                    <div class="graph-panel">
+                        <div class="panel-head">
+                            <div>
+                                <h3 id="graph-title">全局知识图谱</h3>
+                                <p id="graph-subtitle">展示系统中的核心医学实体与关系网络</p>
+                            </div>
+                            <div class="panel-tools">
+                                <button type="button" class="ghost-btn" onclick="resetGraph()">重置视图</button>
+                                <button type="button" class="ghost-btn" onclick="focusSearch()">重新搜索</button>
+                            </div>
+                        </div>
+                        <div class="graph-canvas-wrap">
+                            <div id="guanxi"></div>
+                            <div class="graph-loading" id="graph-loading">图谱数据加载中...</div>
+                        </div>
+                    </div>
+
+                    <aside class="graph-sidebar">
+                        <div class="insight-card">
+                            <span class="card-label">图谱概览</span>
+                            <div class="metric-grid">
+                                <div class="metric-item">
+                                    <strong id="node-count">0</strong>
+                                    <span>节点</span>
+                                </div>
+                                <div class="metric-item">
+                                    <strong id="link-count">0</strong>
+                                    <span>关系</span>
+                                </div>
+                                <div class="metric-item">
+                                    <strong id="label-count">0</strong>
+                                    <span>类别</span>
+                                </div>
+                                <div class="metric-item">
+                                    <strong id="focus-name">全局</strong>
+                                    <span>当前视图</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="insight-card">
+                            <span class="card-label">节点类别</span>
+                            <div class="legend-list" id="legend-list"></div>
+                        </div>
+
+                        <div class="insight-card">
+                            <span class="card-label">热点节点</span>
+                            <div class="tag-wall" id="tag-wall">
+                                <span class="empty-chip">加载中...</span>
+                            </div>
+                        </div>
+                    </aside>
+                </section>
+            </div>
+        </div>
+    </div>
+
+    <button class="scroll-top btn">
+        <i class="pci-chevron chevron-up"></i>
+    </button>
+</div>
+
+<script type="text/javascript">
+    var chartInstance = null;
+    var fullGraphData = null;
+    var suggestionTimer = null;
+    var labelColorMap = {
+        "疾病": "#4f8cff",
+        "临床表现": "#10b981",
+        "推荐检查": "#8b5cf6",
+        "确诊依据": "#ef4444",
+        "治疗方案": "#f59e0b",
+        "饮食建议": "#06b6d4"
+    };
+
+    var relColorMap = {
+        "症状": "#10b981",
+        "检查项目": "#8b5cf6",
+        "诊断依据": "#ef4444",
+        "治疗方案": "#f59e0b",
+        "饮食指导": "#06b6d4",
+        "相似疾病": "#ec4899",
+        "关联": "#64748b"
+    };
+
+    function getLabelColor(label) {
+        return labelColorMap[label] || "#5b6b88";
+    }
+
+    function normalizeGraphData(rawData, focusKeyword) {
+        var focusName = (focusKeyword || "").trim();
+
+        var nodes = [];
+        var rawNodes = rawData.nodes || [];
+
+        for (var i = 0; i < rawNodes.length; i++) {
+            var node = rawNodes[i];
+            var nodeName = (node.name || "").trim();
+            if (!nodeName) nodeName = "未命名";
+
+            var isFocus = focusName && (nodeName === focusName || nodeName.indexOf(focusName) === 0);
+            var color = getLabelColor(node.label_ || "");
+
+            var nodeData = {
+                name: nodeName,
+                fullName: nodeName,
+                symbolSize: isFocus ? 72 : 48,
+                draggable: true,
+                value: node.label_ || "未分类",
+                itemStyle: {
+                    color: color,
+                    borderColor: isFocus ? "#ffffff" : "rgba(255,255,255,0.7)",
+                    borderWidth: isFocus ? 4 : 2,
+                    shadowBlur: isFocus ? 30 : 20,
+                    shadowColor: isFocus ? "rgba(47,107,255,0.45)" : "rgba(15,23,42,0.18)"
+                },
+                label: {
+                    show: true,
+                    color: "#d9e7ff",
+                    fontSize: isFocus ? 15 : 12,
+                    fontWeight: isFocus ? "bold" : "normal",
+                    position: "inside",
+                    formatter: function(params) {
+                        var name = params.name || "";
+                        return name.length > 6 ? name.substring(0, 6) + "..." : name;
+                    }
+                },
+                emphasis: {
+                    itemStyle: {
+                        shadowBlur: 40,
+                        shadowColor: "rgba(94, 234, 212, 0.5)",
+                        borderWidth: 4,
+                        borderColor: "#ffffff"
+                    },
+                    label: {
+                        show: true,
+                        fontSize: 14,
+                        fontWeight: "bold",
+                        color: "#ffffff",
+                        formatter: function(params) {
+                            return params.name || "";
+                        }
+                    }
+                }
+            };
+            
+            for (var key in node) {
+                if (node.hasOwnProperty(key) && !nodeData.hasOwnProperty(key)) {
+                    nodeData[key] = node[key];
+                }
+            }
+            
+            nodes.push(nodeData);
+        }
+
+        var links = [];
+        var rawLinks = rawData.links || [];
+        
+        for (var j = 0; j < rawLinks.length; j++) {
+            var link = rawLinks[j];
+            var sourceName = link.source && link.source.name ? link.source.name : link.source;
+            var targetName = link.target && link.target.name ? link.target.name : link.target;
+            
+            if (typeof sourceName === 'string') {
+                sourceName = sourceName.trim();
+            }
+            if (typeof targetName === 'string') {
+                targetName = targetName.trim();
+            }
+            
+            var relType = (link.name || "关联").trim();
+            var validRelTypes = ["症状", "检查项目", "诊断依据", "治疗方案", "饮食指导", "相似疾病"];
+            if (validRelTypes.indexOf(relType) === -1) {
+                relType = "关联";
+            }
+
+            var linkData = {
+                source: sourceName,
+                target: targetName,
+                name: relType,
+                lineStyle: {
+                    width: 1.0,
+                    curveness: 0.15,
+                    opacity: 0.5
+                },
+                label: {
+                    show: true,
+                    formatter: relType,
+                    color: "rgba(226,232,240,0.75)",
+                    fontSize: 10,
+                    backgroundColor: "rgba(15,23,42,0.7)",
+                    borderRadius: 8,
+                    padding: [2, 6]
+                }
+            };
+            
+            links.push(linkData);
+        }
+
+        return {
+            nodes: nodes,
+            links: links
+        };
+    }
+
+    function buildLegend(nodes) {
+        var seen = {};
+        var html = [];
+
+        for (var i = 0; i < nodes.length; i++) {
+            var node = nodes[i];
+            var label = node.label_ || "未分类";
+            if (seen[label]) {
+                continue;
+            }
+            seen[label] = true;
+            var count = countNodesByLabel(nodes, label);
+            html.push(
+                '<div class="legend-item" data-label="' + label + '" onclick="toggleLegend(this)">' +
+                '<span class="legend-dot" style="background:' + getLabelColor(label) + ';"></span>' +
+                '<span>' + label + '</span>' +
+                '<span class="legend-count">' + count + '</span>' +
+                '</div>'
+            );
+        }
+
+        $("#legend-list").html(html.join("") || '<span class="empty-chip">暂无类别</span>');
+    }
+
+    function countNodesByLabel(nodes, label) {
+        var count = 0;
+        for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i].label_ === label) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    function toggleLegend(element) {
+        $(element).toggleClass('legend-item-active');
+        var activeLabels = [];
+        $('.legend-item-active').each(function() {
+            activeLabels.push($(this).data('label'));
+        });
+        
+        if (activeLabels.length === 0) {
+            // 显示所有节点
+            if (chartInstance) {
+                chartInstance.dispatchAction({
+                    type: 'showTip',
+                    seriesIndex: 0
+                });
+            }
+        } else {
+            // 筛选节点
+            filterNodesByLabel(activeLabels);
+        }
+    }
+
+    function filterNodesByLabel(labels) {
+        if (!chartInstance) return;
+        
+        var option = chartInstance.getOption();
+        var filteredNodes = [];
+        var seriesData = option.series[0].data;
+        for (var i = 0; i < seriesData.length; i++) {
+            var node = seriesData[i];
+            var nodeLabel = node.label_ || "未分类";
+            for (var j = 0; j < labels.length; j++) {
+                if (labels[j] === nodeLabel) {
+                    filteredNodes.push(node);
+                    break;
+                }
+            }
+        }
+        
+        // 这里可以实现更复杂的筛选逻辑
+        // 目前只是简单的示例，实际项目中可能需要重新计算关联关系
+        chartInstance.setOption({
+            series: [{
+                data: filteredNodes
+            }]
+        });
+    }
+
+    function buildHotTags(nodes) {
+        // 只筛选疾病节点
+        var diseaseNodes = [];
+        for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i].label_ === "疾病") {
+                diseaseNodes.push(nodes[i]);
+            }
+        }
+        
+        var sorted = [];
+        for (var i = 0; i < diseaseNodes.length; i++) {
+            sorted.push(diseaseNodes[i]);
+        }
+        
+        // 按名称长度排序
+        for (var i = 0; i < sorted.length - 1; i++) {
+            for (var j = i + 1; j < sorted.length; j++) {
+                var lenA = (sorted[i].name || "").length;
+                var lenB = (sorted[j].name || "").length;
+                if (lenA < lenB) {
+                    var temp = sorted[i];
+                    sorted[i] = sorted[j];
+                    sorted[j] = temp;
+                }
+            }
+        }
+        
+        var topNodes = sorted.slice(0, 5);
+        var html = [];
+        for (var k = 0; k < topNodes.length; k++) {
+            var node = topNodes[k];
+            var safeName = node.name.replace(/'/g, "\\'");
+            html.push('<button type="button" class="tag-chip" onclick="searchByName(\'' + safeName + '\')">' + node.name + '</button>');
+        }
+
+        $("#tag-wall").html(html.join("") || '<span class="empty-chip">暂无疾病节点</span>');
+    }
+
+    function buildQuickActions(nodes) {
+        // 只筛选疾病节点
+        var diseaseNodes = [];
+        for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i].label_ === "疾病") {
+                diseaseNodes.push(nodes[i]);
+            }
+        }
+        
+        var picked = [];
+        var maxItems = Math.min(6, diseaseNodes.length);
+        for (var i = 0; i < maxItems; i++) {
+            var node = diseaseNodes[i];
+            var safeName = node.name.replace(/'/g, "\\'");
+            picked.push('<button type="button" class="quick-chip" onclick="searchByName(\'' + safeName + '\')">' + node.name + '</button>');
+        }
+        $("#quick-actions").html(picked.join(""));
+    }
+
+    function updateMetrics(rawData, focusName) {
+        var labels = {};
+        var rawNodes = rawData.nodes || [];
+        for (var i = 0; i < rawNodes.length; i++) {
+            labels[rawNodes[i].label_ || "未分类"] = true;
+        }
+
+        var labelCount = 0;
+        for (var key in labels) {
+            if (labels.hasOwnProperty(key)) {
+                labelCount++;
+            }
+        }
+
+        $("#node-count").text(rawNodes.length);
+        $("#link-count").text((rawData.links || []).length);
+        $("#label-count").text(labelCount);
+        $("#focus-name").text(focusName || "全局");
+        $("#graph-title").text(focusName ? "“" + focusName + "” 的关联图谱" : "全局知识图谱");
+        $("#graph-subtitle").text(focusName ? "当前聚焦于与该节点直接相关的医学知识关系" : "展示系统中的核心医学实体与关系网络");
+    }
+
+    function initChart(rawData, focusKeyword) {
+        var graphData = normalizeGraphData(rawData, focusKeyword);
+        var container = document.getElementById("guanxi");
+
+        if (!chartInstance) {
+            chartInstance = echarts.init(container);
+            window.addEventListener("resize", function () {
+                if (chartInstance) {
+                    chartInstance.resize();
+                }
+            });
+        }
+
+        // 根据节点数量动态调整参数
+        var nodeCount = graphData.nodes.length;
+        var linkCount = graphData.links.length;
+        var isLargeGraph = nodeCount > 100;
+        var isHugeGraph = nodeCount > 50;
+        
+        console.log("图谱数据统计：节点数=" + nodeCount + ", 连线条数=" + linkCount);
+        
+        // 超大图处理：数据抽样
+        if (isHugeGraph) {
+            if (focusKeyword) {
+                console.log("搜索结果，不进行抽样，直接显示");
+            } else {
+                console.warn("节点数量过多(" + nodeCount + ")，启用智能抽样模式");
+
+                var diseaseNodes = [];
+                for (var i = 0; i < graphData.nodes.length; i++) {
+                    if (graphData.nodes[i].label_ === "疾病") {
+                        diseaseNodes.push(graphData.nodes[i]);
+                    }
+                }
+
+                var maxDiseases = Math.min(80, diseaseNodes.length);
+                var sampledDiseaseNodes = diseaseNodes.slice(0, maxDiseases);
+
+                var sampledNodeMap = {};
+                var sampledLinks = [];
+
+                for (var m = 0; m < sampledDiseaseNodes.length; m++) {
+                    var diseaseNode = sampledDiseaseNodes[m];
+                    sampledNodeMap[diseaseNode.name] = diseaseNode;
+
+                    for (var n = 0; n < graphData.links.length; n++) {
+                        var link = graphData.links[n];
+                        var srcName = typeof link.source === 'string' ? link.source : (link.source.name || "");
+                        var tgtName = typeof link.target === 'string' ? link.target : (link.target.name || "");
+
+                        if (srcName === diseaseNode.name || tgtName === diseaseNode.name) {
+                            var assocName = srcName === diseaseNode.name ? tgtName : srcName;
+                            var assocNode = findNodeByName(graphData.nodes, assocName);
+                            if (assocNode && !sampledNodeMap[assocName]) {
+                                sampledNodeMap[assocName] = assocNode;
+                            }
+                            sampledLinks.push(link);
+                        }
+                    }
+                }
+
+                var finalNodes = [];
+                for (var key in sampledNodeMap) {
+                    if (sampledNodeMap.hasOwnProperty(key)) {
+                        finalNodes.push(sampledNodeMap[key]);
+                    }
+                }
+
+                console.log("抽样完成: 疾病=" + sampledDiseaseNodes.length + ", 总节点=" + finalNodes.length + ", 连线=" + sampledLinks.length);
+
+                if (sampledLinks.length === 0 && finalNodes.length > 1) {
+                    for (var p = 0; p < Math.min(50, finalNodes.length - 1); p++) {
+                        sampledLinks.push({
+                            source: finalNodes[p].name,
+                            target: finalNodes[p + 1].name,
+                            name: "关联",
+                            lineStyle: { color: "#64748b", width: 0.6, curveness: 0.12, opacity: 0.25 },
+                            label: { show: false }
+                        });
+                    }
+                }
+
+                graphData = { nodes: finalNodes, links: sampledLinks };
+            }
+
+            
+            // 更新节点数量
+            nodeCount = graphData.nodes.length;
+            linkCount = graphData.links.length;
+            isLargeGraph = nodeCount > 100;
+            isHugeGraph = nodeCount > 300;
+            
+            console.log("数据抽样后：节点数=" + nodeCount + ", 连线条数=" + linkCount);
+            
+            // 显示提示
+            setLoading("节点数量过多，已智能抽样显示部分数据");
+            setTimeout(function() {
+                $("#graph-loading").hide();
+            }, 3000);
+        }
+        
+        // 大图性能优化参数
+        var performanceConfig = {
+            repulsion: isLargeGraph ? 600 : 1200,
+            gravity: isLargeGraph ? 0.05 : 0.08,
+            edgeLength: isLargeGraph ? [60, 120] : [100, 200],
+            animationDuration: isLargeGraph ? 800 : 1200,
+            layoutAnimation: true,
+            symbolSize: isLargeGraph ? 32 : 48,
+            labelShow: true,
+            lineStyleWidth: isLargeGraph ? 0.8 : 1.6
+        };
+
+        try {
+            // 调试信息
+            console.log("准备初始化图谱:", {
+                nodeCount: graphData.nodes ? graphData.nodes.length : 0,
+                linkCount: graphData.links ? graphData.links.length : 0,
+                isLargeGraph: isLargeGraph,
+                isHugeGraph: isHugeGraph
+            });
+            
+            // 确保数据存在
+            if (!graphData || !graphData.nodes || graphData.nodes.length === 0) {
+                throw new Error("没有可用的节点数据");
+            }
+            
+            // 不再进行进一步减少，因为我们已经在前面的抽样逻辑中处理了节点数量
+            // 保留所有疾病节点和它们的关联节点，确保网络完整性
+            console.log("最终节点数=" + graphData.nodes.length + ", 连线条数=" + graphData.links.length);
+            
+            var option = {
+                backgroundColor: "transparent",
+                animationDuration: 800,
+                animationEasingUpdate: 'cubicInOut',
+                tooltip: {
+                    backgroundColor: "rgba(15,23,42,0.95)",
+                    borderColor: "rgba(148,163,184,0.2)",
+                    borderWidth: 1,
+                    textStyle: { color: "#e2e8f0", fontSize: 13 },
+                    formatter: function (params) {
+                        if (params.dataType === "edge") {
+                            var relName = params.data.name || "关联";
+                            var relColor = relColorMap[relName] || "#64748b";
+                            return '<span style="color:' + relColor + ';font-weight:bold;">' + relName + '</span><br/>' +
+                                   '<span style="color:#94a3b8;">' + (params.data.source || "") + '</span>' +
+                                   ' <span style="color:#64748b;">→</span> ' +
+                                   '<span style="color:#94a3b8;">' + (params.data.target || "") + '</span>';
+                        }
+                        var nodeLabel = params.data.label_ || "未分类";
+                        var nodeColor = getLabelColor(nodeLabel);
+                        return '<strong style="font-size:14px;color:#fff;">' + (params.data.name || "未命名") + '</strong><br/>' +
+                               '<span style="color:' + nodeColor + ';font-size:12px;">● ' + nodeLabel + '</span>';
+                    }
+                },
+                legend: {
+                    data: Object.keys(labelColorMap),
+                    bottom: 10,
+                    left: "center",
+                    textStyle: { color: "#94a3b8", fontSize: 12 },
+                    itemWidth: 14,
+                    itemHeight: 14,
+                    itemGap: 16,
+                    icon: "circle"
+                },
+                series: [
+                    {
+                        type: "graph",
+                        layout: "force",
+                        data: graphData.nodes,
+                        links: graphData.links || [],
+                        roam: true,
+                        draggable: true,
+                        focusNodeAdjacency: true,
+                        edgeSymbol: ["none", "arrow"],
+                        edgeSymbolSize: [0, 6],
+                        force: {
+                            repulsion: isHugeGraph ? 800 : 1500,
+                            gravity: 0.1,
+                            edgeLength: isHugeGraph ? [80, 150] : [120, 220],
+                            friction: 0.6,
+                            layoutAnimation: true,
+                            animationDurationUpdate: 1200
+                        },
+                        lineStyle: {
+                            width: 1.0,
+                            curveness: 0.15,
+                            opacity: 0.45
+                        },
+                        emphasis: {
+                            scale: true,
+                            lineStyle: {
+                                width: 2.5,
+                                opacity: 0.9
+                            }
+                        },
+                        itemStyle: {
+                            opacity: 1,
+                            borderWidth: 1.5,
+                            borderColor: "rgba(255,255,255,0.08)",
+                            shadowBlur: 8,
+                            shadowColor: "rgba(0,0,0,0.25)"
+                        },
+                        symbolSize: function(data) {
+                            if (data.label_ === "疾病") return isHugeGraph ? 32 : 42;
+                            return isHugeGraph ? 18 : 24;
+                        },
+                        label: {
+                            show: true,
+                            color: "#e2e8f0",
+                            fontSize: function(data) {
+                                return data.label_ === "疾病" ? 11 : 9;
+                            },
+                            fontWeight: function(data) {
+                                return data.label_ === "疾病" ? "bold" : "normal";
+                            },
+                            position: function(data) {
+                                return data.label_ === "疾病" ? "inside" : "right";
+                            },
+                            formatter: function(params) {
+                                var name = params.name || "";
+                                if (name.length > 4) return name.substring(0, 4) + "..";
+                                return name;
+                            }
+                        }
+                    }
+                ]
+            };
+
+            console.log("设置图表选项");
+            chartInstance.setOption(option, true);
+            console.log("图表设置完成");
+
+            setTimeout(function () {
+                if (chartInstance) chartInstance.resize();
+            }, 50);
+
+            $("#graph-loading").hide();
+            // 使用原始数据更新统计信息，确保显示总数
+            updateMetrics(rawData, focusKeyword);
+            buildLegend(rawData.nodes || []);
+            buildHotTags(rawData.nodes || []);
+            
+            // 添加点击事件
+            chartInstance.on('click', function(params) {
+                if (params.dataType === 'node') {
+                    searchByName(params.data.name);
+                }
+            });
+            
+            console.log("图谱初始化成功");
+            
+        } catch (error) {
+            console.error("图谱初始化失败:", error);
+            console.error("错误详情:", error.stack);
+            
+            // 显示详细的错误信息
+            $("#graph-loading").text("图谱加载失败: " + error.message).show();
+            
+            // 不显示简化版本，而是尝试使用更保守的配置
+            try {
+                console.log("尝试使用保守配置重新初始化");
+                
+                // 只取前50个节点
+                var conservativeNodes = graphData.nodes.slice(0, 50);
+                var conservativeNodeNames = {};
+                for (var i = 0; i < conservativeNodes.length; i++) {
+                    conservativeNodeNames[conservativeNodes[i].name] = true;
+                }
+                
+                // 过滤关联的边
+                var conservativeLinks = [];
+                for (var j = 0; j < graphData.links.length; j++) {
+                    var link = graphData.links[j];
+                    if (conservativeNodeNames[link.source] && conservativeNodeNames[link.target]) {
+                        conservativeLinks.push(link);
+                    }
+                }
+                
+                var conservativeOption = {
+                    backgroundColor: "transparent",
+                    animationDuration: 300,
+                    tooltip: {
+                        backgroundColor: "rgba(15,23,42,0.92)",
+                        borderColor: "rgba(148,163,184,0.25)",
+                        borderWidth: 1,
+                        textStyle: {
+                            color: "#e2e8f0"
+                        }
+                    },
+                    series: [{
+                        type: "graph",
+                        layout: "force",
+                        data: conservativeNodes,
+                        links: conservativeLinks,
+                        roam: true,
+                        draggable: true,
+                        force: {
+                            repulsion: 300,
+                            gravity: 0.1,
+                            edgeLength: [100, 150],
+                            friction: 0.1,
+                            layoutAnimation: false
+                        },
+                        lineStyle: {
+                            opacity: 0.5,
+                            width: 1
+                        },
+                        itemStyle: {
+                            opacity: 1
+                        },
+                        label: {
+                            show: true,
+                            fontSize: 10
+                        }
+                    }]
+                };
+                
+                chartInstance.setOption(conservativeOption, true);
+                $("#graph-loading").hide();
+                updateMetrics(rawData, focusKeyword);
+                buildLegend(rawData.nodes || []);
+                buildHotTags(rawData.nodes || []);
+                console.log("保守配置初始化成功");
+            } catch (conservativeError) {
+                console.error("保守配置初始化也失败:", conservativeError);
+                // 最后才显示简化版本
+                showSimplifiedView(rawData, focusKeyword);
+            }
+        }
+    }
+
+    function focusSearch() {
+        $("#search").focus();
+    }
+
+    function hideSuggestions() {
+        $("#search-suggestions").hide().empty();
+    }
+
+    function renderSuggestions(items) {
+        var $container = $("#search-suggestions");
+        if (!items || !items.length) {
+            hideSuggestions();
+            return;
+        }
+
+        var html = '';
+        for (var i = 0; i < items.length; i++) {
+            var item = items[i];
+            html += '<button type="button" class="search-suggestion-item" data-name="' + item.name.replace(/"/g, '&quot;') + '">' +
+                '<span>' + item.name + '</span>' +
+                '<span class="suggestion-label">' + (item.label || '实体') + '</span>' +
+                '</button>';
+        }
+        $container.html(html).show();
+    }
+
+    function fetchSuggestions(keyword) {
+        $.getJSON("/search_suggestions", {
+            q: keyword
+        }, function (result) {
+            renderSuggestions(result.items || []);
+        }).fail(function () {
+            hideSuggestions();
+        });
+    }
+
+    function searchByName(name) {
+        $("#search").val(name);
+        hideSuggestions();
+
+        if (chartInstance) {
+            chartInstance.dispose();
+            chartInstance = null;
+        }
+
+        var container = document.getElementById("guanxi");
+        container.innerHTML = "";
+
+        setLoading("正在聚焦节点 \"" + name + "\" 的关联关系...");
+        $.getJSON("/search_node", { name: name }, function (json) {
+            if (!json.nodes || !json.nodes.length) {
+                showEmptyState(name);
+                return;
+            }
+            initChart(json, name);
+        });
+    }
+
+    function setLoading(text) {
+        $("#graph-loading").text(text || "图谱数据加载中...").show();
+    }
+
+    function loadAllData() {
+        setLoading("图谱数据加载中...");
+        $.getJSON("/getalldata", function (data) {
+            fullGraphData = data;
+            buildQuickActions(data.nodes || []);
+            initChart(data, "");
+        });
+    }
+
+    function resetGraph() {
+        $("#search").val("");
+
+        if (chartInstance) {
+            chartInstance.dispose();
+            chartInstance = null;
+        }
+
+        var container = document.getElementById("guanxi");
+        container.innerHTML = "";
+
+        if (fullGraphData) {
+            initChart(fullGraphData, "");
+        } else {
+            loadAllData();
+        }
+    }
+
+    function showEmptyState(keyword) {
+        // 清空图表
+        if (chartInstance) {
+            chartInstance.clear();
+        }
+        
+        // 更新统计信息
+        updateMetrics({nodes: [], links: []}, keyword);
+        $("#legend-list").html('<span class="empty-chip">暂无类别</span>');
+        $("#tag-wall").html('<span class="empty-chip">没有匹配到相关节点</span>');
+        
+        // 获取图谱中的疾病节点
+        var diseaseNodes = [];
+        if (fullGraphData && fullGraphData.nodes) {
+            for (var i = 0; i < fullGraphData.nodes.length; i++) {
+                if (fullGraphData.nodes[i].label_ === "疾病") {
+                    diseaseNodes.push(fullGraphData.nodes[i]);
+                }
+            }
+        }
+        
+        // 随机选择几个疾病节点
+        var suggestedDiseases = [];
+        var maxSuggestions = 4;
+        if (diseaseNodes.length > 0) {
+            // 打乱疾病节点顺序
+            var shuffled = [];
+            for (var i = 0; i < diseaseNodes.length; i++) {
+                shuffled.push(diseaseNodes[i]);
+            }
+            for (var i = shuffled.length - 1; i > 0; i--) {
+                var j = Math.floor(Math.random() * (i + 1));
+                var temp = shuffled[i];
+                shuffled[i] = shuffled[j];
+                shuffled[j] = temp;
+            }
+            // 取前几个
+            var count = Math.min(maxSuggestions, shuffled.length);
+            for (var i = 0; i < count; i++) {
+                suggestedDiseases.push(shuffled[i]);
+            }
+        }
+        
+        // 生成建议疾病的HTML
+        var suggestionsHtml = '';
+        if (suggestedDiseases.length > 0) {
+            suggestionsHtml = '<div class="suggestion-chips">';
+            for (var i = 0; i < suggestedDiseases.length; i++) {
+                var disease = suggestedDiseases[i];
+                var safeName = disease.name.replace(/'/g, "\\'");
+                suggestionsHtml += '<button class="suggestion-chip" onclick="searchByName(\'' + safeName + '\')">' + disease.name + '</button>';
+            }
+            suggestionsHtml += '</div>';
+        } else {
+            suggestionsHtml = '<span class="empty-suggestion">暂无推荐疾病</span>';
+        }
+        
+        // 显示空状态提示
+        var emptyHtml = 
+            '<div class="empty-state-container">' +
+            '    <div class="empty-state-icon">' +
+            '        <i class="fa fa-search"></i>' +
+            '    </div>' +
+            '    <h3 class="empty-state-title">未找到相关节点</h3>' +
+            '    <p class="empty-state-desc">未能找到与 "<span class="keyword-highlight">' + keyword + '</span>" 相关的医学知识</p>' +
+            '    <div class="empty-state-suggestions">' +
+            '        <span class="suggestion-label">您可以尝试：</span>' +
+            suggestionsHtml +
+            '    </div>' +
+            '    <button class="btn-reset-search" onclick="resetGraph()">' +
+            '        <i class="fa fa-refresh"></i> 返回全局视图' +
+            '    </button>' +
+            '</div>';
+        
+        $("#guanxi").html(emptyHtml);
+        $("#graph-loading").hide();
+    }
+
+    function findNodeByName(nodes, name) {
+        for (var i = 0; i < nodes.length; i++) {
+            if (nodes[i].name === name) {
+                return nodes[i];
+            }
+        }
+        return null;
+    }
+    
+    function showSimplifiedView(graphData, focusKeyword) {
+        // 显示简化版本，但使用原始数据的统计信息
+        var simplifiedHtml = 
+            '<div class="simplified-view">' +
+            '    <div class="simplified-icon">' +
+            '        <i class="fa fa-sitemap"></i>' +
+            '    </div>' +
+            '    <h3>数据量过大，已智能抽样显示</h3>' +
+            '    <p>图谱实际包含 <strong style="color: var(--accent);">' + graphData.nodes.length + '</strong> 个节点和 <strong style="color: var(--accent);">' + graphData.links.length + '</strong> 条关联，已抽样显示部分数据</p>' +
+            '    <p class="simplified-tip">提示：可使用搜索功能查看特定疾病或症状的详细信息</p>' +
+            '</div>';
+        
+        $("#guanxi").html(simplifiedHtml);
+        updateMetrics(graphData, focusKeyword);
+        buildLegend(graphData.nodes || []);
+        buildHotTags(graphData.nodes || []);
+    }
+
+    function search() {
+        var keyword = $.trim($("#search").val());
+        if (!keyword) {
+            resetGraph();
+            return;
+        }
+
+        hideSuggestions();
+
+        if (chartInstance) {
+            chartInstance.dispose();
+            chartInstance = null;
+        }
+
+        var container = document.getElementById("guanxi");
+        container.innerHTML = "";
+
+        setLoading("正在聚焦节点 \"" + keyword + "\" ...");
+        $.getJSON("/search_node", {
+            name: keyword
+        }, function (json) {
+            if (!json.nodes || !json.nodes.length) {
+                showEmptyState(keyword);
+                return;
+            }
+            initChart(json, keyword);
+        });
+    }
+
+    $("#search").on("input", function () {
+        var keyword = $.trim($(this).val());
+        clearTimeout(suggestionTimer);
+
+        if (!keyword) {
+            hideSuggestions();
+            return;
+        }
+
+        suggestionTimer = setTimeout(function () {
+            fetchSuggestions(keyword);
+        }, 180);
+    });
+
+    $("#search").on("focus", function () {
+        var keyword = $.trim($(this).val());
+        if (keyword) {
+            fetchSuggestions(keyword);
+        }
+    });
+
+    $(document).on("click", ".search-suggestion-item", function () {
+        var name = $(this).data("name");
+        $("#search").val(name);
+        hideSuggestions();
+        search();
+    });
+
+    $(document).on("click", function (event) {
+        if (!$(event.target).closest(".search-stack").length) {
+            hideSuggestions();
+        }
+    });
+
+    $(document).keypress(function (e) {
+        if (e.which === 13) {
+            search();
+            return false;
+        }
+    });
+
+    loadAllData();
+</script>
+</body>
+
+</html>
